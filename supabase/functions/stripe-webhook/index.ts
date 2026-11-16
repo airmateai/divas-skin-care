@@ -69,6 +69,14 @@ Deno.serve(async (req) => {
             if (eS) console.error("Error descontando stock (regalo):", eS.message);
           }
         }
+        // Venta del día en el panel (16-nov-2026, reportado por Louie: los bonos comprados online no salían en ventas de hoy).
+        // Método «stripe» = cobrado con tarjeta: no entra en el efectivo de la caja. El canje posterior sale a 0 €, así que no se cuenta dos veces.
+        const totalPagado = session.amount_total ? session.amount_total / 100 : Number(t.importe);
+        const { error: eV } = await supabase.rpc("registrar_venta", {
+          p_items: [{ type: "regalo", name: `Tarjeta regalo ${t.codigo} · ${que} (online)`, qty: 1, price: totalPagado, tipo_impuesto: "EXENTO", porcentaje_impuesto: 0 }],
+          p_metodo: "stripe", p_usuario: "Web (online)", p_cliente_email: session.customer_details?.email || null,
+        });
+        if (eV) console.error("Error registrando la venta online:", eV.message);
         console.log(`Tarjeta regalo ${t.codigo} pagada`);
       }
       return new Response(JSON.stringify({ received: true }), { status: 200 });
