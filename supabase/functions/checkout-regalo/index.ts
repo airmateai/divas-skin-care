@@ -166,6 +166,8 @@ Deno.serve(async (req) => {
       },
     }],
     phone_number_collection: { enabled: true },
+    // El código sale como concepto del pago en Stripe y en el recibo (pedido de Louie 1-dic-2026)
+    payment_intent_data: { description: `Tarjeta regalo ${codigo}${repartir ? ` (+${repartir.length - 1} más)` : ""} · ${nombreFinal.replace(/^Tarjeta regalo · /, "")}`.slice(0, 250), metadata: { tipo: "regalo", tarjeta_id: t.id, codigo } },
     client_reference_id: t.id,
     metadata: { tipo: "regalo", tarjeta_id: t.id },
     success_url: `${base}regalo.html?id=${t.id}&t=${tokenPago}`,

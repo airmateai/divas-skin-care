@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
         const que = t.servicio_nombre || `${Number(t.importe).toFixed(2).replace(".", ",")} €`;
         const { error: eN } = await supabase.from("notificaciones").insert({
           tipo: "regalo",
-          mensaje: `🎁 Tarjeta regalo vendida online: ${que} · código ${t.codigo}`,
+          // Quién la compró y para quién (pedido de Louie 1-dic-2026: sin nombre no sabían de quién era cada código)
+          mensaje: `🎁 Tarjeta regalo vendida online: ${que} · código ${t.codigo} · comprada por ${session.customer_details?.name || "—"}${session.customer_details?.phone ? " (" + session.customer_details.phone + ")" : ""}${t.para ? " · para " + t.para : ""}`,
         });
         if (eN) console.error("Error creando notificación:", eN.message);
         // Regalo de productos: pedido para preparar (cesta o envuelto) y se descuenta el stock

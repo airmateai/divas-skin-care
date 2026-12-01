@@ -1993,7 +1993,7 @@ const urlRegalo=t=>`${location.origin}${location.pathname.replace(/[^/]*$/,'')}r
 function renderRegalos(){
   const tb=document.getElementById('regalos-tbody'); if(!tb) return;
   const q=normTxt(document.getElementById('rg-busca')?.value||'');
-  const l=(CONFIG.regalos||[]).filter(t=>!q||normTxt([t.codigo,t.para,t.de,t.comprador_nombre,t.servicio_nombre].join(' ')).includes(q));
+  const l=(CONFIG.regalos||[]).filter(t=>!q||normTxt([t.codigo,t.para,t.de,t.comprador_nombre,t.comprador_telefono,t.comprador_email,t.servicio_nombre].join(' ')).includes(q));
   tb.innerHTML=l.map(t=>{ const e=ESTADOS_REGALO[t.estado]||[t.estado,'tag-info'], cad=t.caduca&&t.estado==='pagada'&&t.caduca<dayKey(new Date());
     return `<tr><td style="font-family:monospace;font-weight:700;">${esc(t.codigo)}</td><td>${esc(queRegalo(t))}${t.grupo_total?` <span class="tag tag-info" style="font-size:10px;">Bono repartido ${t.grupo_n}/${t.grupo_total}</span>`:''}<div style="font-size:11px;color:var(--txt3)">${t.tipo!=='servicio'&&t.estado==='pagada'&&saldoRegalo(t)<Number(t.importe)?`<b style="color:#2f7a4d">Saldo ${fmtE(saldoRegalo(t))}</b> de ${fmtE(t.importe)}`:fmtE(t.importe)} · ${t.origen==='panel'?'cabina':'web'}</div></td>
     <td>${esc(t.para||'—')}${t.de?`<div style="font-size:11px;color:var(--txt3)">de ${esc(t.de)}</div>`:''}</td><td>${esc(t.comprador_nombre||'—')}<div style="font-size:11px;color:var(--txt3)">${esc(t.comprador_telefono||t.comprador_email||'')}</div></td>
@@ -4550,7 +4550,7 @@ async function cerrarCaja(){
 }
 
 // ═══════════════ NOTIFICACIONES ═══════════════
-const TIPOS_NOTIF={ nueva_cita:['📅','Nueva reserva'], cita_modificada:['✎','Cita modificada'], cita_cancelada:['✕','Cita cancelada'], deposito_pagado:['💳','Depósito pagado'], lista_espera:['⏳','Lista de espera'], cobro_tpv:['💳','Cobro con tarjeta'], compra_online:['🛍️','Compra online'] };
+const TIPOS_NOTIF={ nueva_cita:['📅','Nueva reserva'], cita_modificada:['✎','Cita modificada'], cita_cancelada:['✕','Cita cancelada'], deposito_pagado:['💳','Depósito pagado'], lista_espera:['⏳','Lista de espera'], cobro_tpv:['💳','Cobro con tarjeta'], compra_online:['🛍️','Compra online'], regalo:['🎁','Tarjeta regalo'] };
 function renderNotificaciones(){
   const rows=CONFIG.notificacionesReales||[];
   const sinLeer=rows.filter(n=>!n.leida).length;
@@ -4577,6 +4577,10 @@ async function abrirNotificacion(id){
   if(n.cita_id && (CONFIG.citasWeb||[]).some(c=>String(c.id)===String(n.cita_id))){
     if(n.tipo==='cita_cancelada') mostrarCompatiblesHueco(n.cita_id); else abrirDetalleCita(n.cita_id);
   } else if(n.tipo==='lista_espera') goPage('waitlist');
+  else if(n.tipo==='regalo'){ // abre «Tarjetas regalo» buscando su código (pedido de Louie 1-dic-2026)
+    const cod=(String(n.mensaje||'').match(/DIVAS-[A-Z0-9]+-[A-Z0-9]+/)||[])[0];
+    goPage('regalos'); const i=document.getElementById('rg-busca'); if(i&&cod){ i.value=cod; renderRegalos(); }
+  }
 }
 async function marcarNotificacionLeida(id){
   const { data, error } = await sb.from('notificaciones').update({ leida: true }).eq('id', id).select('id');
