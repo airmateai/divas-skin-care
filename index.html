@@ -70,7 +70,7 @@ header{position:sticky;top:0;z-index:50;background:rgba(250,249,244,.88);backdro
 nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0;}
 .logo{display:flex;align-items:center;gap:12px;font-family:var(--font-serif);font-size:19px;font-weight:500;letter-spacing:.04em;color:var(--primary);text-transform:uppercase;}
 .logo img{width:30px;height:30px;border-radius:50%;object-fit:cover;}
-.nav-links{display:flex;gap:40px;font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;}
+.nav-links{display:flex;gap:32px;font-size:12px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;}
 .nav-links a{color:var(--ink2);transition:color .2s;position:relative;}
 .nav-links a:hover{color:var(--primary);}
 .nav-cta{color:var(--primary);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--primary);padding-bottom:2px;}
@@ -254,6 +254,29 @@ footer{background:var(--primary-dk);color:var(--cream);padding:0 0 34px;}
 .op-google{background:var(--primary);color:#fff;}
 .op-tw{display:block;text-align:center;margin-top:18px;font-size:13px;color:var(--ink2);}
 .op-tw a{color:var(--primary-dk);}
+
+/* Taller de skincare */
+.tl-sec{background:var(--bg);}
+.tl-grid{display:grid;grid-template-columns:.95fr 1.05fr;gap:64px;align-items:center;}
+.tl-foto{position:relative;}
+.tl-foto img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:4px;}
+.tl-badge{position:absolute;left:-18px;bottom:28px;background:var(--primary-dk);color:#fff;padding:18px 22px;border-radius:4px;box-shadow:0 20px 40px -20px rgba(27,33,24,.5);}
+.tl-badge b{display:block;font-family:var(--font-serif);font-size:34px;font-weight:400;line-height:1;}
+.tl-badge small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-lt);}
+.tl-lista{list-style:none;padding:0;margin:0 0 28px;}
+.tl-lista li{padding:13px 0 13px 30px;border-bottom:1px solid var(--border);position:relative;font-size:15px;line-height:1.55;color:var(--ink2);}
+.tl-lista li::before{content:"";position:absolute;left:4px;top:21px;width:8px;height:8px;border-radius:50%;background:var(--primary-lt);}
+.tl-precio{background:var(--cream);border:1px solid var(--border);border-radius:4px;padding:20px 22px;margin-bottom:22px;}
+.tl-precio b{font-family:var(--font-serif);font-size:30px;font-weight:400;color:var(--primary-dk);}
+.tl-precio p{font-size:14px;color:var(--ink2);margin:4px 0 0;}
+.tl-form{display:grid;grid-template-columns:1fr 120px;gap:10px;margin-bottom:12px;}
+.tl-form input,.tl-form select{padding:14px 14px;border:1px solid var(--border);border-radius:3px;font:inherit;font-size:14px;background:#fff;}
+.tl-acts{display:flex;gap:10px;flex-wrap:wrap;}
+.tl-btn{display:inline-flex;align-items:center;gap:8px;padding:15px 24px;font-size:12.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border-radius:2px;text-decoration:none;cursor:pointer;border:1px solid var(--primary-dk);}
+.tl-btn.pri{background:var(--primary-dk);color:#fff;}.tl-btn.pri:hover{background:var(--primary);}
+.tl-btn.sec{background:transparent;color:var(--primary-dk);}
+.tl-nota{font-size:13px;color:var(--ink2);margin-top:14px;}
+@media(max-width:860px){.tl-grid{grid-template-columns:1fr;gap:36px}.tl-badge{left:12px}.tl-form{grid-template-columns:1fr}}
 </style>
 <style>
 .enc-guia{margin-top:16px;border:1px solid #d9d4c7;border-radius:8px;background:#fff;padding:12px 14px;font-size:13px}
@@ -330,8 +353,9 @@ footer{background:var(--primary-dk);color:var(--cream);padding:0 0 34px;}
       <div class="logo"><img src="img/logo-divas-silueta.jpeg" alt="Divas Skin Care">Divas Skin Care</div>
       <div class="nav-links">
         <a href="#servicios">Servicios</a>
-        <a href="#tienda">Tienda online</a>
-        <a href="#regalo">Bono regalo</a>
+        <a href="#tienda">Tienda</a>
+        <a href="#taller">Taller</a>
+        <a href="#regalo">Regalar</a>
         <a href="#nosotros">Nosotras</a>
         <a href="#opiniones">Opiniones</a>
         <a href="#contacto">Contacto</a>
@@ -836,6 +860,30 @@ footer{background:var(--primary-dk);color:var(--cream);padding:0 0 34px;}
           <div class="dur">1h</div>
           <div class="svc-foot"><span class="svc-price">27€</span><a class="svc-book" href="https://buy.stripe.com/00w6oAcYm8YafRu0tN1VK0C" data-servicio-id="f4b9e54d-358c-4906-94cf-07458821bcb2" data-precio="27">Reservar →</a></div>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tl-sec" id="taller">
+  <div class="wrap">
+    <div class="tl-grid">
+      <div class="tl-foto"><img src="img/real-skinclub-peeling.jpeg" alt="Louie aplicando un peeling en Divas Skin Care" loading="lazy"><div class="tl-badge"><small>Por persona</small><b>25 €</b></div></div>
+      <div>
+        <div class="eyebrow" style="color:var(--accent)">Nuevo · Plazas limitadas</div>
+        <h2 style="font-family:var(--font-serif);font-weight:400;font-size:clamp(34px,4.4vw,52px);line-height:1.05;color:var(--primary-dk);margin-bottom:14px">Taller de skincare <em style="color:var(--accent)">con Louie</em></h2>
+        <p style="color:var(--ink2);font-size:15px;line-height:1.75;margin-bottom:22px">Un momento para ti, para aprender a cuidar tu piel y disfrutar cuidándote. Ven sola, acompañada o regálaselo a alguien especial.</p>
+        <ul class="tl-lista">
+          <li>Identifica tu tipo de piel y elige los activos adecuados.</li>
+          <li>Por qué es importante la doble limpieza facial.</li>
+          <li>Prueba mascarillas y aprende qué peeling puedes usar en casa.</li>
+          <li>Qué son los exosomas y para qué sirven.</li>
+          <li>Prueba aparatología de uso en casa: máscara LED, para qué sirve cada color, y ultrasonido.</li>
+        </ul>
+        <div class="tl-precio"><b>25 € por persona</b><p>Si compras algún producto durante el taller, te descontamos los 25 € de tu compra.</p></div>
+        <div class="tl-form"><input id="tl-nom" placeholder="Tu nombre" maxlength="60" autocomplete="given-name"><select id="tl-pers" aria-label="Personas"><option value="1">1 persona</option><option value="2">2 personas</option><option value="3">3 personas</option><option value="4">4 personas</option></select></div>
+        <div class="tl-acts"><a class="tl-btn pri" id="tl-apuntar" href="https://wa.me/34613367567" target="_blank" rel="noopener">Apuntarme por WhatsApp</a><a class="tl-btn sec" id="tl-regalar" href="https://wa.me/34613367567" target="_blank" rel="noopener">Regalar el taller</a></div>
+        <p class="tl-nota">Las fechas las anunciamos en cuanto se complete el grupo. Apúntate y te avisamos.</p>
       </div>
     </div>
   </div>
@@ -2384,5 +2432,13 @@ form.addEventListener('submit', async (e)=>{
 })();
 </script>
 
+<script>
+(function(){const n=document.getElementById('tl-nom'),p=document.getElementById('tl-pers'),a=document.getElementById('tl-apuntar'),r=document.getElementById('tl-regalar');
+ function wa(t){return 'https://wa.me/34613367567?text='+encodeURIComponent(t)}
+ function upd(){const nom=n.value.trim(),k=+p.value;
+  a.href=wa('Hola, quiero apuntarme al taller de skincare con Louie'+(k>1?' ('+k+' personas)':'')+'.'+(nom?' Soy '+nom+'.':'')+' Avisadme cuando haya fecha, gracias.');
+  r.href=wa('Hola, quiero regalar el taller de skincare con Louie'+(k>1?' ('+k+' plazas)':'')+'.'+(nom?' Soy '+nom+'.':'')+' ¿Cómo lo hago?')}
+ n.addEventListener('input',upd);p.addEventListener('change',upd);upd();})();
+</script>
 </body>
 </html>
