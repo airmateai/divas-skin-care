@@ -1651,6 +1651,7 @@ montarTabsTienda();
         <input type="hidden" name="fecha" id="fecha-elegida" required>
       </div>
       <div style="margin-bottom:14px;"><label style="display:block;font-size:11.5px;font-weight:600;color:#3d4a3a;margin-bottom:4px;">Notas</label><textarea name="notas" rows="2" style="width:100%;padding:8px 12px;border:1.5px solid #dce5d1;border-radius:7px;font-size:13.5px;font-family:inherit;"></textarea></div>
+      <div id="booking-consents"></div>
       <div style="margin-bottom:14px;display:flex;gap:8px;align-items:flex-start;">
         <input required type="checkbox" id="booking-consentimiento" name="consentimiento" style="margin-top:3px;width:16px;height:16px;flex:0 0 auto;">
         <label for="booking-consentimiento" style="font-size:11px;color:#5c6358;line-height:1.4;">He leído y acepto la <a href="privacidad.html" target="_blank" rel="noopener" style="color:#3d4a3a;text-decoration:underline;">política de privacidad</a> y las <a href="condiciones.html" target="_blank" rel="noopener" style="color:#3d4a3a;text-decoration:underline;">condiciones de reserva</a> (cambios o cancelaciones con al menos 48 h de aviso; si no, se pierde la señal o la sesión del bono; hasta 4 cambios de fecha por reserva, al quinto se abona el servicio completo), y el tratamiento de mis datos por parte de Divas Skin Care para gestionar esta reserva, conforme al RGPD.</label>
@@ -1662,6 +1663,7 @@ montarTabsTienda();
 </div>
 
 <script src="regalo-plantillas.js"></script>
+<script src="modulos/consentimientos.js?v=20261214b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = 'https://tmbnufvchgwfnwmpbamq.supabase.co';
@@ -2204,6 +2206,45 @@ if(new URLSearchParams(location.search).get('pedido')==='ok'){
   document.body.appendChild(aviso); setTimeout(()=>aviso.remove(),9000);
 }
 
+// ── Consentimientos informados: si el tratamiento lo pide, se rellena y se firma al reservar ──
+// (el formulario, la firma y el PDF viven en modulos/consentimientos.js, igual que en el panel)
+let CONSENTS = [], consentPad = null;
+async function cargarConsentimientos(){
+  const box = document.getElementById('booking-consents');
+  CONSENTS = []; consentPad = null; box.innerHTML = '';
+  if (!currentServicioId || !window.AirmateConsent) return;
+  const pedido = currentServicioId;
+  const { data, error } = await sb.rpc('consentimientos_de_servicio', { p_servicio_id: currentServicioId });
+  if (error || !data || !data.length || pedido !== currentServicioId) return;
+  const L = 'display:block;font-size:11.5px;font-weight:600;color:#3d4a3a;margin-bottom:6px;';
+  box.innerHTML = `<div style="margin-bottom:14px;padding:12px;border:1.5px solid #dce5d1;border-radius:10px;background:#fbfaf6;">
+    <div style="${L}">Consentimiento informado *</div>
+    <div style="font-size:11.5px;color:#5c6358;line-height:1.45;">Este tratamiento necesita tu consentimiento firmado. Léelo, marca tus respuestas y firma abajo con el dedo. Si tienes dudas, te las resolvemos en el centro antes de empezar.</div>
+    ${data.map((c, i) => `<div id="consent-doc-${i}"></div>`).join('')}
+    <label style="${L}margin-top:12px;">DNI / NIE</label>
+    <input id="consent-dni" style="width:100%;padding:8px 12px;border:1.5px solid #dce5d1;border-radius:7px;font-size:13.5px;font-family:inherit;margin-bottom:10px;">
+    <label style="${L}">Tu firma *</label>
+    <canvas id="consent-pad" style="width:100%;height:150px;border:1.5px dashed #bc916a;border-radius:8px;background:#fff;touch-action:none;display:block;"></canvas>
+    <button type="button" id="consent-borrar" style="margin-top:6px;border:none;background:none;color:#5c6358;font-size:11.5px;text-decoration:underline;cursor:pointer;padding:0;">Borrar firma</button>
+  </div>`;
+  CONSENTS = data.map((c, i) => ({ c, form: AirmateConsent.formulario(document.getElementById('consent-doc-' + i), c, { modo: 'web', sugerencia: currentService }) }));
+  consentPad = AirmateConsent.pad(document.getElementById('consent-pad'));
+  document.getElementById('consent-borrar').onclick = () => consentPad.borrar();
+}
+function validarConsentimientos(){
+  for (const x of CONSENTS) { const f = x.form.validar(); if (f) return f; }
+  if (CONSENTS.length && (!consentPad || consentPad.vacio())) return 'Falta tu firma en el consentimiento.';
+  return '';
+}
+async function firmarConsentimientos(citaId, nombre){
+  if (!CONSENTS.length || !consentPad) return true;
+  const firma = consentPad.png(), dni = document.getElementById('consent-dni')?.value || '';
+  const res = await Promise.all(CONSENTS.map(x => sb.rpc('firmar_consentimiento_web', {
+    p_cita_id: citaId, p_plantilla_id: x.c.id, p_firma: firma, p_nombre: nombre, p_dni: dni,
+    p_respuestas: x.form.respuestas(), p_navegador: navigator.userAgent })));
+  return res.every(r => !r.error);
+}
+
 async function abrirFormularioReserva(card, bookBtn){
   currentService = card.querySelector('h3').textContent.trim();
   currentServicioId = bookBtn.dataset.servicioId || null;
@@ -2212,6 +2253,7 @@ async function abrirFormularioReserva(card, bookBtn){
   msg.textContent = '';
   form.reset();
   modal.style.display = 'flex';
+  cargarConsentimientos();
   const dias = proximosDias(14);
   await cargarOcupadosRango(dias);
   renderDayPicker();
@@ -2358,6 +2400,8 @@ form.addEventListener('submit', async (e)=>{
     msg.textContent = 'Escribe también tus apellidos, por favor.';
     return;
   }
+  const falloConsent = validarConsentimientos();
+  if (falloConsent) { msg.style.color = '#b3441e'; msg.textContent = falloConsent; return; }
   const submitBtn = document.getElementById('booking-submit');
   submitBtn.disabled = true;
   submitBtn.textContent = 'Reservando...';
@@ -2391,15 +2435,17 @@ form.addEventListener('submit', async (e)=>{
     }
     return;
   }
+  const firmados = await firmarConsentimientos(citaId, nombreCompleto);
+  const avisoFirma = firmados ? '' : ' (El consentimiento lo firmarás en el centro.)';
   if (necesitaDeposito) {
     msg.style.color = '#3d4a3a';
-    msg.textContent = 'Hora reservada. Te llevamos a pagar el depósito de 20€ para confirmarla...';
+    msg.textContent = 'Hora reservada. Te llevamos a pagar el depósito de 20€ para confirmarla...' + avisoFirma;
     setTimeout(()=>{
       window.location.href = `${DEPOSITO_LINK}?client_reference_id=${citaId}`;
     }, 1200);
   } else {
     msg.style.color = '#3d4a3a';
-    msg.textContent = '¡Hora reservada! Se paga en el centro. Te confirmaremos por teléfono o email.';
+    msg.textContent = '¡Hora reservada! Se paga en el centro. Te confirmaremos por teléfono o email.' + avisoFirma;
     form.reset();
     setTimeout(()=>{ modal.style.display='none'; }, 2500);
   }

@@ -666,6 +666,10 @@ tbody tr:hover{background:rgba(0,0,0,.02);}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
         Fichaje y vacaciones
       </div>
+      <div class="nav-item" onclick="goPage('consentimientos',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 17c1.5-2 2.5-2 3.5 0s2 2 4.5-1"/></svg>
+        Consentimientos
+      </div>
       <div class="nav-item" onclick="goPage('team',this)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         Equipo
@@ -1159,6 +1163,10 @@ tbody tr:hover{background:rgba(0,0,0,.02);}
     <div id="page-fichaje" class="page">
       <div class="page-hd"><div><h1 class="page-title">Fichaje y vacaciones</h1><div class="page-sub">Entrada y salida de cada turno · Pausas · Vacaciones y ausencias</div></div></div>
       <div id="fich-host"><div class="card"><div class="card-body" style="color:var(--txt3)">Cargando…</div></div></div>
+    </div>
+    <div id="page-consentimientos" class="page">
+      <div class="page-hd"><div><h1 class="page-title">Consentimientos</h1><div class="page-sub">Documentos que firman las clientas · en la web al reservar y en el centro desde su ficha</div></div></div>
+      <div id="consent-host"><div class="card"><div class="card-body" style="color:var(--txt3)">Cargando…</div></div></div>
     </div>
     <div id="page-team" class="page">
       <div class="page-hd">
@@ -3243,6 +3251,7 @@ function showClientById(id){
       <td>${estadoTag(ct.estado)}</td></tr>`;
   const tabla=(rows,vacio)=>rows.length?`<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Hora</th><th>Servicio</th><th>Duración</th><th>Profesional</th><th>Estado</th></tr></thead><tbody>${rows.map(filaCita).join('')}</tbody></table></div>`:`<p style="font-size:13px;color:var(--txt3);margin:4px 0 0;">${vacio}</p>`;
   const tel=c.phone&&c.phone!=='—'?c.phone:'';
+  window.__fichaConsent={ id:c.id, nombre:c.name, tel, prox:proximas.map(ct=>ct.servicio_id).filter(Boolean) };
   abrirModal(c.name, `
     <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px;">
       <div style="width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,${CONFIG.colors.accent}33,${CONFIG.colors.accent}11);display:grid;place-items:center;font-family:var(--font-serif);font-size:22px;color:var(--accent);font-weight:600;">${esc(c.name.split(' ').map(w=>w[0]).slice(0,2).join(''))}</div>
@@ -3256,9 +3265,11 @@ function showClientById(id){
       <button class="ficha-tab cal-on" onclick="fichaTab(this,'ft-datos')">Datos</button>
       <button class="ficha-tab" onclick="fichaTab(this,'ft-historial')">Historial (${citas.length})</button>
       <button class="ficha-tab" onclick="fichaTab(this,'ft-sesiones')">Sesiones (${completadas.length})</button>
+      <button class="ficha-tab" onclick="fichaTab(this,'ft-consent');abrirConsentFicha()">Consentimientos</button>
       <button class="ficha-tab" onclick="fichaTab(this,'ft-bonos')">Bonos (${bonosDe(c.id).filter(b=>b.sesiones_usadas<b.sesiones_total).length})</button>
       <button class="btn btn-accent" style="margin-left:auto;padding:6px 14px;font-size:12px;" onclick="venderAClienta('${c.id}')">🛒 Vender</button>
     </div>
+    <div id="ft-consent" class="ficha-panel" style="display:none"></div>
     <div id="ft-bonos" class="ficha-panel" style="display:none">${bonosFichaHTML(c.id)}</div>
     <div id="ft-datos" class="ficha-panel">
       <div class="two-col" style="gap:12px;">
@@ -5032,7 +5043,7 @@ function goPage(id,el,isBottom){
   document.querySelectorAll('.bnav-btn').forEach(n=>n.classList.remove('active'));
   const bn=document.getElementById('bnav-'+id); if(bn) bn.classList.add('active');
   const sn=[...document.querySelectorAll('.nav-item')].find(x=>(x.getAttribute('onclick')||'').includes("'"+id+"'")); if(sn) sn.classList.add('active');
-  const titles={dashboard:'Panel',schedule:'Citas',pipeline:'En cabina',salas:'Cabina',clients:'Clientas',catalog:'Servicios',invoices:'Facturas',reports:'Informes',waitlist:'Lista de espera',caja:'Cierre de caja',notificaciones:'Notificaciones',stock:'Productos',pos:'Punto de venta',team:'Equipo',gastos:'Gastos',pedidos:'Pedidos',regalos:'Tarjetas regalo',accounting:'Contabilidad',followups:'Seguimientos',actualizaciones:'Actualizaciones',fichaje:'Fichaje y vacaciones'};
+  const titles={dashboard:'Panel',schedule:'Citas',pipeline:'En cabina',salas:'Cabina',clients:'Clientas',catalog:'Servicios',invoices:'Facturas',reports:'Informes',waitlist:'Lista de espera',caja:'Cierre de caja',notificaciones:'Notificaciones',stock:'Productos',pos:'Punto de venta',team:'Equipo',gastos:'Gastos',pedidos:'Pedidos',regalos:'Tarjetas regalo',accounting:'Contabilidad',followups:'Seguimientos',actualizaciones:'Actualizaciones',fichaje:'Fichaje y vacaciones',consentimientos:'Consentimientos'};
   document.getElementById('topbar-title').textContent=titles[id]||id;
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('mob-overlay').classList.remove('open');
@@ -5040,6 +5051,7 @@ function goPage(id,el,isBottom){
   if(id==='dashboard') renderDashboard();
   if(id==='actualizaciones') montarActualizaciones();
   if(id==='fichaje') montarFichaje();
+  if(id==='consentimientos') montarConsentimientos();
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -5609,8 +5621,19 @@ async function enviarFacturaPDF(idx, soloDescargar){
 <!-- Airmate · apartado Actualizaciones (catálogo central en airmate.es, sin precios) -->
 <script src="https://airmate.es/actualizaciones/core.js" defer></script>
 <script src="modulos/fichaje.js?v=20261112" defer></script>
+<script src="modulos/consentimientos.js?v=20261214b" defer></script>
 <script>
 // Fichaje (pedido de Natalia 12-nov-2026): cada usuaria ficha sus turnos; la propietaria ve a todas y aprueba vacaciones.
+function montarConsentimientos(){
+  if(!window.AirmateConsent){ setTimeout(montarConsentimientos,300); return; }
+  AirmateConsent.plantillas(document.getElementById('consent-host'),{ sb, servicios:(CONFIG.catalog||[]).filter(s=>s.id).map(s=>({id:s.id,name:s.name,categoria:s.categoria})) });
+}
+function abrirConsentFicha(){
+  const f=window.__fichaConsent; const host=document.getElementById('ft-consent');
+  if(!f||!host) return;
+  if(!window.AirmateConsent){ setTimeout(abrirConsentFicha,300); return; }
+  AirmateConsent.ficha(host,{ sb, clienta:{ id:f.id, nombre:f.nombre, tel:f.tel }, servicioIdsProximos:f.prox });
+}
 async function montarFichaje(){
   if(!window.AirmateFichaje||!window.AirmateMod){ setTimeout(montarFichaje,300); return; }
   const host=document.getElementById('fich-host');
