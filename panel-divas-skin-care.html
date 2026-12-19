@@ -969,6 +969,7 @@ tbody tr:hover{background:rgba(0,0,0,.02);}
             <div style="display:flex;gap:6px;">
               <button id="pos-tab-servicios" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="posSwitchTab('servicios')">Servicios</button>
               <button id="pos-tab-productos" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="posSwitchTab('productos')">Productos</button>
+              <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="abrirVentaRegaloCabina(POS_CLIENTA)">🎁 Tarjeta regalo</button>
             </div>
             <input class="cmdk-input" style="background:var(--surface);color:var(--txt);border:1px solid var(--border);border-radius:6px;padding:6px 10px;width:200px;font-size:12px" placeholder="Filtrar..." oninput="posFilter(this.value)">
           </div>
@@ -2010,13 +2011,15 @@ function renderRegalos(){
     <td style="white-space:nowrap">${t.estado==='pagada'&&!cad?`<button class="btn btn-ghost" style="padding:4px 10px;font-size:10px;" onclick="canjearRegaloEnCaja('${t.codigo}')">Canjear</button>`:''}<a class="btn btn-ghost" style="padding:4px 10px;font-size:10px;" href="${urlRegalo(t)}" target="_blank" rel="noopener">PDF</a></td></tr>`; }).join('')
     ||'<tr><td colspan="7" style="text-align:center;color:var(--txt3);padding:24px;">Todavía no hay tarjetas regalo. Se venden en la web (sección «Regalar») o aquí en cabina.</td></tr>';
 }
-function abrirVentaRegaloCabina(){
+function abrirVentaRegaloCabina(comp){
+  comp=comp&&comp.name?comp:null; const tel=comp&&comp.phone&&comp.phone!=='—'?comp.phone:'';
   const svcs=(CONFIG.catalog||[]).filter(s=>s.id&&s.bookable!==false);
   abrirModal('Vender tarjeta regalo en cabina', `<div style="display:flex;flex-direction:column;gap:12px;">
     ${campo('Regalo',`<select id="rgc-tipo" style="${INP}" onchange="document.getElementById('rgc-imp-w').style.display=this.value==='importe'?'':'none';document.getElementById('rgc-svc-w').style.display=this.value==='servicio'?'':'none'"><option value="importe">Un importe</option><option value="servicio">Un tratamiento</option></select>`)}
     <div id="rgc-imp-w">${campo('Importe (€)',`<input id="rgc-imp" type="number" min="5" step="1" value="50" style="${INP}">`)}</div>
     <div id="rgc-svc-w" style="display:none">${campo('Tratamiento o bono',`<select id="rgc-svc" style="${INP}">${svcs.map(s=>`<option value="${s.id}">${esc(s.name)} · ${fmtE(s.precioOferta??s.price)}</option>`+(s.bonos||[]).map(b=>`<option value="${s.id}|${b.sesiones}">🎟️ Bono ${b.sesiones} sesiones · ${esc(s.name)} · ${fmtE(b.precio)}</option>`).join('')).join('')}</select>`)}</div>
     ${campo('Ocasión',`<select id="rgc-pl" style="${INP}">${Object.entries(window.DIVAS_REGALO?.plantillas||{detalle:{nombre:'Un detalle',icono:'✨'}}).map(([k,p])=>`<option value="${k}">${p.icono||''} ${p.nombre}</option>`).join('')}</select>`)}
+    <div class="two-col">${campo('Quién la compra',`<input id="rgc-cnom" maxlength="80" placeholder="Nombre" value="${esc(comp?comp.name:'')}" style="${INP}">`)}${campo('Teléfono de quien compra',`<input id="rgc-ctel" type="tel" maxlength="20" placeholder="Opcional" value="${esc(tel)}" style="${INP}">`)}</div>
     <div class="two-col">${campo('Para',`<input id="rgc-para" maxlength="60" style="${INP}">`)}${campo('De parte de',`<input id="rgc-de" maxlength="60" style="${INP}">`)}</div>
     ${campo('Mensaje',`<input id="rgc-msg" maxlength="240" style="${INP}">`)}
     ${campo('Cobrado con',`<select id="rgc-met" style="${INP}"><option value="tarjeta">💳 Tarjeta</option><option value="efectivo">💵 Efectivo</option><option value="bizum">📱 Bizum</option></select>`)}
@@ -2033,6 +2036,7 @@ async function venderRegaloCabina(){
   const caduca=new Date(); caduca.setMonth(caduca.getMonth()+4);
   const fila={ codigo:`DIVAS-${tr(4)}-${tr(4)}`, token:tr(24), tipo, servicio_id:s?.id||null, servicio_nombre:s?(bono?`Bono ${bono.sesiones} sesiones · ${s.name}`:s.name):null, sesiones:bono?bono.sesiones:null, importe, plantilla:document.getElementById('rgc-pl').value,
     para:document.getElementById('rgc-para').value.trim()||null, de:document.getElementById('rgc-de').value.trim()||null, mensaje:document.getElementById('rgc-msg').value.trim()||null,
+    comprador_nombre:document.getElementById('rgc-cnom').value.trim()||null, comprador_telefono:document.getElementById('rgc-ctel').value.trim()||null,
     saldo:tipo==='servicio'?null:importe, estado:'pagada', pagada_en:new Date().toISOString(), caduca:dayKey(caduca), origen:'panel' };
   btn.disabled=true; err.textContent='Guardando…';
   // Primero la tarjeta y después el cobro: si algo falla no queda un cobro sin tarjeta
@@ -3267,7 +3271,7 @@ function showClientById(id){
       <button class="ficha-tab" onclick="fichaTab(this,'ft-sesiones')">Sesiones (${completadas.length})</button>
       <button class="ficha-tab" onclick="fichaTab(this,'ft-consent');abrirConsentFicha()">Consentimientos</button>
       <button class="ficha-tab" onclick="fichaTab(this,'ft-bonos')">Bonos (${bonosDe(c.id).filter(b=>b.sesiones_usadas<b.sesiones_total).length})</button>
-      <button class="btn btn-accent" style="margin-left:auto;padding:6px 14px;font-size:12px;" onclick="venderAClienta('${c.id}')">🛒 Vender</button>
+      <button class="btn btn-accent" style="margin-left:auto;padding:6px 14px;font-size:12px;" onclick="venderAClienta('${c.id}')">🛒 Vender</button><button class="btn btn-ghost" style="padding:6px 14px;font-size:12px;" onclick="abrirVentaRegaloCabina((CONFIG.clients||[]).find(x=>String(x.id)==='${c.id}'))">🎁 Tarjeta regalo</button>
     </div>
     <div id="ft-consent" class="ficha-panel" style="display:none"></div>
     <div id="ft-bonos" class="ficha-panel" style="display:none">${bonosFichaHTML(c.id)}</div>
