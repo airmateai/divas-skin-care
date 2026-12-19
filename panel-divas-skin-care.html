@@ -988,7 +988,7 @@ tbody tr:hover{background:rgba(0,0,0,.02);}
             <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--txt2);margin-bottom:8px;"><span>Impuestos incl.</span><span id="pos-vat" style="text-align:right;">0,00€</span></div>
             <div style="display:flex;justify-content:space-between;font-family:var(--font-serif);font-size:22px;font-weight:500;color:var(--txt);margin-bottom:14px;"><span>Total</span><span id="pos-total" style="color:var(--accent)">0€</span></div>
             <div style="display:flex;gap:6px;margin-bottom:8px;">
-              <button class="btn btn-accent" style="flex:1" onclick="posPay('efectivo')">💵 Efectivo</button>
+              <button class="btn btn-accent" style="flex:1" onclick="posEfectivo()">💵 Efectivo</button>
               <button class="btn btn-ghost" style="flex:1" onclick="posPay('tarjeta')">💳 Tarjeta</button>
             </div>
             <button class="btn btn-ghost" style="width:100%" onclick="posPay('bizum')">📱 Bizum</button>
@@ -4205,6 +4205,35 @@ async function posQRCancelar(silencioso){
   const c=_qrCobro; _qrCobro=null; if(!silencioso) closeModal();
   if(c) await sb.functions.invoke('cobro-caja',{ body:{ accion:'cancelar', id:c.id } });
   if(!silencioso) toast('Cobro cancelado');
+}
+// Cobro en efectivo: importe entregado → cambio a devolver (pedido por Louie 19-dic)
+function posEfectivo(){
+  if(!POS_CART.length){ toast('El carrito está vacío'); return; }
+  const total=Math.round(posTotales().total*100)/100;
+  if(total<=0) return posPay('efectivo');
+  const sug=[...new Set([total, Math.ceil(total/5)*5, Math.ceil(total/10)*10, Math.ceil(total/20)*20, Math.ceil(total/50)*50, 100].filter(v=>v>=total))].slice(0,5);
+  abrirModal('💵 Cobro en efectivo', `
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;"><span style="color:var(--txt2)">Total a cobrar</span><b style="font-family:var(--font-serif);font-size:26px;color:var(--accent)">${fmtE(total)}</b></div>
+    ${campo('Importe entregado (€)',`<input id="efe-ent" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${total}" style="${INP}font-size:20px;" oninput="efeCalc(${total})" onkeydown="if(event.key==='Enter')efeCobrar(${total})">`)}
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;">${sug.map(v=>`<button class="btn btn-ghost" style="padding:6px 12px;font-size:13px;" onclick="document.getElementById('efe-ent').value=${v};efeCalc(${total})">${v===total?'Exacto':fmtE(v)}</button>`).join('')}</div>
+    <div id="efe-cambio" style="margin-top:14px;padding:14px;border-radius:10px;background:var(--surface);display:flex;justify-content:space-between;align-items:baseline;"><span style="color:var(--txt2)">Cambio a devolver</span><b style="font-size:24px">—</b></div>
+    <p id="efe-err" style="color:#b3441e;font-size:12px;margin-top:8px;"></p>
+    <div style="display:flex;gap:8px;margin-top:10px;"><button class="btn btn-ghost" style="flex:1" onclick="closeModal()">Cancelar</button><button class="btn btn-accent" style="flex:1" onclick="efeCobrar(${total})">Cobrar</button></div>`);
+  setTimeout(()=>document.getElementById('efe-ent')?.focus(),50);
+}
+function efeEntregado(total){ const v=document.getElementById('efe-ent')?.value; return v===''||v==null?total:Math.round(parseFloat(String(v).replace(',','.'))*100)/100; }
+function efeCalc(total){
+  const ent=efeEntregado(total), box=document.getElementById('efe-cambio'), err=document.getElementById('efe-err'); if(!box) return;
+  const ok=ent>=total, cambio=Math.round((ent-total)*100)/100;
+  box.querySelector('b').textContent=isNaN(ent)?'—':ok?fmtE(cambio):'Faltan '+fmtE(Math.round((total-ent)*100)/100);
+  box.querySelector('b').style.color=ok?'#2f7a4d':'#b3441e'; if(err) err.textContent='';
+}
+async function efeCobrar(total){
+  const ent=efeEntregado(total);
+  if(isNaN(ent)||ent<total){ document.getElementById('efe-err').textContent='El importe entregado no llega al total.'; return; }
+  const cambio=Math.round((ent-total)*100)/100;
+  closeModal(); await posPay('efectivo');
+  if(cambio>0) toast(`💵 Entregado ${fmtE(ent)} · devolver ${fmtE(cambio)}`);
 }
 async function posPay(method, pagos=null){
   if(!POS_CART.length){ toast('El carrito está vacío'); return; }
