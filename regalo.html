@@ -122,8 +122,8 @@ async function descargarPDF() {
 }
 function compartir() {
   const txt = `🎁 Tienes una tarjeta regalo de Divas Skin Care${T.para ? ' para ' + T.para : ''}. Mírala y descárgala aquí: ${location.href}`;
-  if (navigator.share) navigator.share({ title: 'Tarjeta regalo Divas Skin Care', text: txt }).catch(() => {});
-  else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  // Directo a WhatsApp: el menú «Compartir» del sistema a veces no conecta con WhatsApp y guardaba un .txt
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
 }
 
 // Bono repartido: quien compra ve todas las tarjetas (una por persona) para enviarlas
