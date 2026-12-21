@@ -1819,6 +1819,8 @@ const ZONAS_WEB = {};   // tratamiento por zonas (ej. «HIFU») -> sus servicios
 // Un servicio activo creado en el CRM que no tiene tarjeta se añade aquí.
 function normCat(t){ return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(); }
 function precioWeb(p){ p=Number(p)||0; return (Number.isInteger(p)?p:p.toFixed(2).replace('.',','))+'€'; }
+// Producto con descuento: precio normal tachado + precio rebajado (el que se cobra)
+function precioTienda(p){ const a=Number(p.precio_antes), n=Number(p.precio); return a>n&&n>0?`<s style="opacity:.55;font-size:.85em;margin-right:4px;">${precioWeb(a)}</s><span style="color:#b3441e">${precioWeb(n)}</span> <small style="font-size:.7em;font-weight:600;color:#b3441e;">-${Math.round((1-n/a)*100)}%</small>`:precioWeb(n); }
 function escWeb(t){ return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const RE_DURACION = /^\s*(\d+\s*h)?\s*(\d+\s*min)?\s*$/i;
 (async function sincronizarServiciosWeb(){
@@ -2102,7 +2104,8 @@ async function ordenarServiciosWeb(data){
 (async function tiendaDesdePanel(){
   const grid=document.querySelector('.shop-grid');
   if(!grid) return;
-  let { data, error } = await sb.from('tienda_web').select('id,nombre,marca,precio,imagen_url,disponible,bajo_pedido,descripcion,tallas,colores,referencia').order('marca',{nullsFirst:false}).order('nombre');
+  let { data, error } = await sb.from('tienda_web').select('id,nombre,marca,precio,precio_antes,imagen_url,disponible,bajo_pedido,descripcion,tallas,colores,referencia').order('marca',{nullsFirst:false}).order('nombre');
+  if(error){ ({ data, error } = await sb.from('tienda_web').select('id,nombre,marca,precio,imagen_url,disponible,bajo_pedido,descripcion,tallas,colores,referencia').order('marca',{nullsFirst:false}).order('nombre')); }
   if(error){ ({ data, error } = await sb.from('tienda_web').select('id,nombre,marca,precio,imagen_url,disponible').order('marca',{nullsFirst:false}).order('nombre')); }
   if(error || !data || !data.length) return;
   window._tiendaWeb=Object.fromEntries(data.map(p=>[p.id,p]));
@@ -2118,7 +2121,7 @@ async function ordenarServiciosWeb(data){
   grid.innerHTML=Object.entries(grupos).sort((a,b)=>rangoMarca(a[0])-rangoMarca(b[0])).map(([m,ps])=>`<div class="shop-marca-title" style="grid-column:1/-1;padding:18px 20px 4px;"><h3 style="font-family:var(--font-serif);color:var(--accent-lt);font-size:20px;">${escWeb(m)}</h3></div>`+
     ps.map(p=>`<div class="shop-card">
         <div class="shop-img">${p.imagen_url?`<img src="${escWeb(p.imagen_url)}" alt="${escWeb(p.nombre)}" loading="lazy">`:''}</div>
-        <div class="shop-body"><h4>${escWeb(p.nombre)}</h4><div class="price">${precioWeb(p.precio)}</div>${p.bajo_pedido?`<div style="font-size:11px;opacity:.75;margin-top:4px;">Bajo pedido${p.tallas?` · ${escWeb(p.tallas)}`:''}</div><button class="svc-book" type="button" style="display:block;margin-top:8px;background:none;border:none;padding:0;cursor:pointer;font:inherit;" onclick="encargarProducto('${p.id}')">Encargar →</button>`:p.disponible?`<button class="svc-book" type="button" style="display:block;margin-top:8px;background:none;border:none;padding:0;cursor:pointer;font:inherit;" onclick="comprarProducto('${p.id}',this)">Comprar · recoger en el centro →</button>`:'<div style="font-size:11px;opacity:.7;margin-top:8px;">Sin stock ahora · pregúntanos</div>'}</div>
+        <div class="shop-body"><h4>${escWeb(p.nombre)}</h4><div class="price">${precioTienda(p)}</div>${p.bajo_pedido?`<div style="font-size:11px;opacity:.75;margin-top:4px;">Bajo pedido${p.tallas?` · ${escWeb(p.tallas)}`:''}</div><button class="svc-book" type="button" style="display:block;margin-top:8px;background:none;border:none;padding:0;cursor:pointer;font:inherit;" onclick="encargarProducto('${p.id}')">Encargar →</button>`:p.disponible?`<button class="svc-book" type="button" style="display:block;margin-top:8px;background:none;border:none;padding:0;cursor:pointer;font:inherit;" onclick="comprarProducto('${p.id}',this)">Comprar · recoger en el centro →</button>`:'<div style="font-size:11px;opacity:.7;margin-top:8px;">Sin stock ahora · pregúntanos</div>'}</div>
       </div>`).join('')).join('');
   montarTabsTienda();
 })();
@@ -2157,7 +2160,7 @@ function encargarProducto(id){
   ov.innerHTML=`<div style="background:#fbf9f4;color:#2b3128;width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:24px 22px 28px;">
     <div style="display:flex;gap:14px;align-items:flex-start;">${p.imagen_url?`<img src="${escWeb(p.imagen_url)}" alt="" style="width:110px;height:110px;object-fit:cover;border-radius:8px;flex:none;">`:''}
       <div><div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.6;">Fájate Tenerife · Ref. ${escWeb(p.referencia||'')}</div>
-      <h4 style="font-family:var(--font-serif);font-size:20px;line-height:1.2;margin:4px 0 6px;">${escWeb(p.nombre)}</h4><div style="font-size:18px;font-weight:600;">${precioWeb(p.precio)}</div></div></div>
+      <h4 style="font-family:var(--font-serif);font-size:20px;line-height:1.2;margin:4px 0 6px;">${escWeb(p.nombre)}</h4><div style="font-size:18px;font-weight:600;">${precioTienda(p)}</div></div></div>
     ${p.descripcion?`<p style="font-size:13.5px;line-height:1.6;opacity:.85;margin:16px 0 0;">${escWeb(p.descripcion)}</p>`:''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;">
       ${tallas.length?`<label style="font-size:12px;font-weight:600;">Talla${sel('enc-talla',tallas)}</label>`:''}

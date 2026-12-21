@@ -1075,6 +1075,7 @@ tbody tr:hover{background:rgba(0,0,0,.02);}
         </div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-ghost" onclick="exportarStockCSV()">↓ Exportar</button>
+          <button class="btn btn-ghost" onclick="abrirDescuentoProductos()">% Descuento</button>
           <button class="btn btn-accent" onclick="openArticuloForm()">+ Añadir artículo</button>
         </div>
       </div>
@@ -1475,6 +1476,8 @@ async function loadRealData(){
       min: p.minimo,
       cost: Number(p.coste) || 0,
       price: Number(p.precio) || 0,
+      // precio_antes = precio normal mientras el producto está con descuento (precio = el rebajado)
+      precioAntes: p.precio_antes != null && Number(p.precio_antes) > Number(p.precio) ? Number(p.precio_antes) : null,
       marca: p.marca || '',
       tipoImpuesto: p.tipo_impuesto || 'IGIC',
       pctImpuesto: Number(p.porcentaje_impuesto) || 0,
@@ -3846,7 +3849,7 @@ function renderStock(){
       <td><strong>${s.qty}</strong></td>
       <td>${s.min??'—'}</td>
       <td>${fmt2(s.cost)}</td>
-      <td><strong>${fmt2(s.price)}</strong></td>
+      <td>${s.precioAntes!=null?`<s style="color:var(--txt3);font-size:11px;">${fmt2(s.precioAntes)}</s><br><strong style="color:#b3441e">${fmt2(s.price)}</strong> <span style="font-size:10px;color:#b3441e">-${pctDto(s)}%</span>`:`<strong>${fmt2(s.price)}</strong>`}</td>
       <td style="font-size:11px;">${s.tipoImpuesto==='EXENTO'?'Exento':esc(s.tipoImpuesto)+' '+String(s.pctImpuesto).replace('.',',')+'%'}</td>
       <td>${(s.qty||0)<=0?'<span class="tag tag-danger">Sin stock</span>':low?'<span class="tag tag-pending">Reponer</span>':'<span class="tag tag-ok">OK</span>'}</td>
     </tr>`;
@@ -3862,6 +3865,42 @@ function exportarStockCSV(){
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})); a.download='stock-divas-skin-care.csv';
   document.body.appendChild(a); a.click(); a.remove();
   toast('✓ CSV descargado');
+}
+// ── Descuento a varios productos a la vez (todos o una marca) ──
+function dtoProductosDe(m){ return (CONFIG.stock||[]).filter(p=>(p.precioAntes??p.price)>0&&(!m||marcaTienda(p.marca)===m)); }
+function abrirDescuentoProductos(){
+  const marcas=marcasOrdenadas().filter(m=>dtoProductosDe(m).length);
+  abrirModal('Descuento en productos', `<div style="display:flex;flex-direction:column;gap:14px;">
+    ${campo('A qué productos',`<select id="dp-marca" onchange="dpPrev()" style="${INP}"><option value="">Todos los productos</option>${marcas.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select>`)}
+    ${campo('Descuento (%)',`<input id="dp-pct" type="number" min="1" max="90" step="1" placeholder="ej. 20" oninput="dpPrev()" style="${INP}">`)}
+    <div id="dp-prev" style="text-align:center;padding:14px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));font-size:13px;color:var(--txt2);"></div>
+    <div style="font-size:12px;color:var(--txt3);">En la web sale el precio normal tachado y el rebajado al lado. En caja se cobra el rebajado. Para quitarlo a un solo producto, ábrelo y borra el %.</div>
+  </div><p id="dp-error" style="color:#b3441e;font-size:12px;margin-top:8px;"></p>
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
+    <button class="btn btn-ghost" style="flex:1" onclick="guardarDescuentoProductos(true)">Quitar descuentos</button>
+    <button class="btn btn-accent" style="flex:1" onclick="guardarDescuentoProductos()">Aplicar descuento</button></div>`);
+  dpPrev();
+}
+function dpPrev(){
+  const l=dtoProductosDe(document.getElementById('dp-marca').value), pct=parseFloat(document.getElementById('dp-pct').value), ej=l[0], el=document.getElementById('dp-prev');
+  const yaDto=l.filter(p=>p.precioAntes!=null).length;
+  el.innerHTML=`<b>${l.length}</b> productos${yaDto?` · ${yaDto} ya tienen descuento`:''}`+(pct>0&&pct<100&&ej?`<div style="margin-top:6px;">Ej.: ${esc(ej.name)} <s style="color:var(--txt3)">${fmtE(ej.precioAntes??ej.price)}</s> <b style="color:#b3441e;font-size:16px;">${fmtE(conDto(ej.precioAntes??ej.price,pct))}</b></div>`:'');
+}
+async function guardarDescuentoProductos(quitar){
+  const err=document.getElementById('dp-error'), marca=document.getElementById('dp-marca').value, pct=parseFloat(document.getElementById('dp-pct').value);
+  if(!quitar && !(pct>0&&pct<100)){ err.textContent='Escribe el % de descuento.'; return; }
+  const l=dtoProductosDe(marca).filter(p=>!quitar||p.precioAntes!=null);
+  if(!l.length){ err.textContent=quitar?'No hay productos con descuento aquí.':'No hay productos.'; return; }
+  err.textContent='Guardando… 0/'+l.length; let hechos=0, fallo=null;
+  for(let i=0;i<l.length;i+=10){
+    const rs=await Promise.all(l.slice(i,i+10).map(p=>{ const base=p.precioAntes??p.price;
+      return sb.from('stock').update(quitar?{precio:base,precio_antes:null}:{precio:conDto(base,pct),precio_antes:base}).eq('id',p.id).select('id'); }));
+    rs.forEach(r=>{ if(r.error||!r.data?.length) fallo=fallo||r.error?.message||'sin permiso'; else hechos++; });
+    err.textContent='Guardando… '+hechos+'/'+l.length;
+    if(fallo) break;
+  }
+  if(fallo){ err.textContent='No se pudo guardar: '+(/precio_antes/.test(fallo)?'falta activar descuentos de productos en la base de datos (avisa a Airmate)':fallo); await recargarTodo(); return; }
+  await recargarTodo(); closeModal(); toast(quitar?`Descuento quitado a ${hechos} productos`:`✓ -${pct}% en ${hechos} productos`);
 }
 function opcionesPct(tipo, actual){ return (IMPUESTOS[tipo]||[0]).map(p=>`<option value="${p}" ${Number(p)===Number(actual)?'selected':''}>${String(p).replace('.',',')}%</option>`).join(''); }
 function openArticuloForm(id){
@@ -3881,7 +3920,11 @@ function openArticuloForm(id){
       ${s?campo('Mínimo (opcional, para avisar de reponer)',`<input id="af-minimo" type="number" min="0" value="${s.min??''}" placeholder="sin mínimo" style="${INP}">`):''}
       <div class="two-col">
         ${campo('Coste (€)',`<input id="af-coste" type="number" min="0" step="0.01" value="${s?.cost??''}" style="${INP}">`)}
-        ${campo('Precio de venta (€, impuesto incluido)',`<input id="af-precio" type="number" min="0" step="0.01" value="${s?.price??''}" style="${INP}">`)}
+        ${campo('Precio normal (€, impuesto incluido)',`<input id="af-precio" type="number" min="0" step="0.01" value="${s?(s.precioAntes??s.price):''}" oninput="afPrevDto()" style="${INP}">`)}
+      </div>
+      <div class="two-col">
+        ${campo('Descuento (%) · opcional',`<input id="af-dto" type="number" min="0" max="90" step="1" value="${s?.precioAntes!=null?pctDto(s):''}" placeholder="sin descuento" oninput="afPrevDto()" style="${INP}">`)}
+        <div id="af-dto-prev" style="align-self:end;padding:10px 0;font-size:13px;color:var(--txt2);"></div>
       </div>
       <div class="two-col">
         ${campo('Impuesto',`<select id="af-impuesto" style="${INP}" onchange="document.getElementById('af-pct').innerHTML=opcionesPct(this.value,this.value==='IGIC'?7:this.value==='IVA'?21:0)">${['IGIC','IVA','EXENTO'].map(t=>`<option value="${t}" ${t===tipo?'selected':''}>${t==='EXENTO'?'Exento':t}</option>`).join('')}</select>`)}
@@ -3896,6 +3939,14 @@ function openArticuloForm(id){
       <button class="btn btn-accent" style="flex:1" onclick="submitArticuloForm(${s?`'${s.id}'`:''})">Guardar artículo</button>
     </div>
     ${s?`<button class="btn btn-ghost" id="af-borrar" style="width:100%;margin-top:10px;color:#b3441e;border-color:#e8c4b8;" onclick="borrarArticulo('${s.id}')">🗑 Eliminar producto</button>`:''}`);
+  afPrevDto();
+}
+function pctDto(s){ return s.precioAntes?Math.round((1-s.price/s.precioAntes)*100):0; }
+function conDto(base,pct){ return Math.round(base*(1-pct/100)*100)/100; }
+function afPrevDto(){
+  const el=document.getElementById('af-dto-prev'); if(!el) return;
+  const base=parseFloat(String(document.getElementById('af-precio').value).replace(',','.')), pct=parseFloat(document.getElementById('af-dto').value);
+  el.innerHTML=base>0&&pct>0&&pct<100?`<s style="color:var(--txt3)">${fmtE(base)}</s> <b style="color:#b3441e;font-size:16px;">${fmtE(conDto(base,pct))}</b> en la web y en caja`:'';
 }
 async function borrarArticulo(id){
   const b=document.getElementById('af-borrar'); const err=document.getElementById('af-error');
@@ -3985,6 +4036,11 @@ async function submitArticuloForm(id){
   const fila={ nombre, marca:document.getElementById('af-marca').value.trim()||null, sku:document.getElementById('af-sku').value.trim()||null,
     cantidad, minimo:num('af-minimo'), coste:num('af-coste')||0, precio:num('af-precio')||0,
     tipo_impuesto:tipo, porcentaje_impuesto:tipo==='EXENTO'?0:(num('af-pct')||0), visible_web:document.getElementById('af-web').checked };
+  // Descuento: «precio» pasa a ser el rebajado (así se cobra igual en caja, web y tarjetas regalo) y el normal se guarda en precio_antes
+  const dto=num('af-dto')||0, antes=id?(CONFIG.stock||[]).find(x=>String(x.id)===String(id))?.precioAntes:null;
+  if(dto<0||dto>=100){ err.textContent='El descuento tiene que estar entre 1 y 99 %.'; return; }
+  if(dto>0 && fila.precio>0){ fila.precio_antes=fila.precio; fila.precio=conDto(fila.precio,dto); }
+  else if(antes!=null) fila.precio_antes=null;
   const fotoAf=document.getElementById('af-foto')?.files?.[0];
   if(fotoAf){
     err.textContent='Subiendo foto...';
@@ -3993,7 +4049,7 @@ async function submitArticuloForm(id){
   err.textContent='Guardando...';
   const q=id?sb.from('stock').update(fila).eq('id',id):sb.from('stock').insert(fila);
   const { data, error } = await q.select('id');
-  if(error||!data?.length){ err.textContent='No se pudo guardar: '+(error?.message||'sin permiso'); return; }
+  if(error||!data?.length){ err.textContent='No se pudo guardar: '+(/precio_antes/.test(error?.message||'')?'falta activar descuentos de productos en la base de datos (avisa a Airmate)':(error?.message||'sin permiso')); return; }
   await recargarTodo(); closeModal(); toast(id?'✓ Artículo actualizado':'✓ Artículo añadido');
 }
 
@@ -4010,7 +4066,7 @@ function posFilter(q){
       ${p.image?`<img src="${p.image}" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#f2f2e8" loading="lazy">`:''}
       <div style="padding:8px 10px;">
         <div style="font-size:12px;font-weight:600;color:var(--txt);line-height:1.3;overflow-wrap:anywhere;margin-bottom:3px;">${esc(p.name)}</div>
-        <div style="font-size:12px;font-weight:700;color:var(--accent);">${POS_TAB==='servicios'&&p.precioOferta!=null?`<s style="color:var(--txt3);font-weight:500">${fmtE(p.price)}</s> <span style="color:#b3441e">${fmt2(p.precioOferta)}</span>`:fmt2(p.price)}${POS_TAB==='servicios'&&p.bonos?.length?' · 🎟️':''}</div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent);">${POS_TAB==='servicios'&&p.precioOferta!=null?`<s style="color:var(--txt3);font-weight:500">${fmtE(p.price)}</s> <span style="color:#b3441e">${fmt2(p.precioOferta)}</span>`:POS_TAB==='productos'&&p.precioAntes!=null?`<s style="color:var(--txt3);font-weight:500">${fmtE(p.precioAntes)}</s> <span style="color:#b3441e">${fmt2(p.price)}</span>`:fmt2(p.price)}${POS_TAB==='servicios'&&p.bonos?.length?' · 🎟️':''}</div>
         ${POS_TAB==='productos'?`<div style="font-size:10px;color:var(--txt3);">${sinStock?'Sin stock':p.qty+' en stock'} · ${p.tipoImpuesto==='EXENTO'?'Exento':p.tipoImpuesto+' '+String(p.pctImpuesto).replace('.',',')+'%'}</div>`:`<div style="font-size:10px;color:var(--txt3);">${p.duracionMin} min</div>`}
       </div>
     </div>`;
